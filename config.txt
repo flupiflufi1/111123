@@ -1,0 +1,7 @@
+password=TGKArizonaZTeam
+drevesinalimit=2
+tg_token=7355167232:AAGYXBRJYcI7KLnwh7Jyqqe9TxQRkqOLhHM
+tg_chatid=6818848913
+tg_owner_id = 6818848913
+coordtime=70
+coordstep=2
