@@ -79,8 +79,9 @@ DWORD sessionStartedAt = 0;
 DWORD nextAction = 0;
 DWORD keyReleaseAt = 0;
 bool menuKeyDown = false;
-// Перед высадкой сначала гасим остаточную физику транспорта (lua hardStopVehicle).
-bool exitStopDone = false;
+// Фаза выхода из ТС ровно как в lua AP_ExitCar: 0 — гасим скорость,
+// 1 — жмём pad 15 (enter/exit), 2 — отпускаем, 3 — ждём и повторяем.
+int exitPhase = 0;
 // Дубли одного и того же диалога не отвечаем повторно — иначе сервер
 // переоткрывает меню по кругу.
 int lastRespondDialog = -1;
@@ -198,7 +199,7 @@ void stop(const char* reason) {
     pickupRecoveries = 0;
     slotDialogResponded = false;
     cycleAction = 0;
-    exitStopDone = false;
+    exitPhase = 0;
     lastRespondDialog = -1;
     if (reason) {
         log(reason);
@@ -784,31 +785,50 @@ void requestExit(State exitState) {
         }
         return;
     }
-    int id = 0;
-    if (!currentVehicleId(id) || !SF || !SF->getSAMP()) {
-        stop("could not identify the airship to exit");
+    // Точно как lua AP_ExitCar: setCarForwardSpeed 0 -> wait(400) ->
+    // pressEnterExit (pad 15 на 50-100 мс) -> ждём высадки, повторяем.
+    // sendExitVehicle RPC не используется — он и давал краш.
+    if (static_cast<DWORD>(GetTickCount() - stateStarted) > 7000) {
+        stop("did not exit the airship after choosing the business menu");
         return;
     }
     if (static_cast<LONG>(GetTickCount() - nextAction) < 0) {
         return;
     }
-    if (!exitStopDone) {
-        // Lua: hardStopVehicle перед AP_ExitCar — гасим скорость транспорта.
-        exitStopDone = true;
+    switch (exitPhase) {
+    case 0:
+        exitPhase = 1;
         flight::ZeroMotion(ownVehicle);
-        nextAction = GetTickCount() + 300;
+        nextAction = GetTickCount() + 400;
         if (SF) {
-            SF->Log("NexaOilBot SF: exit: vehicle stopped, id=%d", id);
+            SF->Log("NexaOilBot SF: exit: speed zeroed, wait 400 ms");
         }
         return;
-    }
-    if (SF) {
-        SF->Log("NexaOilBot SF: exit: sendExitVehicle id=%d", id);
-    }
-    SF->getSAMP()->sendExitVehicle(static_cast<std::uint16_t>(id));
-    nextAction = GetTickCount() + 1200;
-    if (static_cast<DWORD>(GetTickCount() - stateStarted) > 7000) {
-        stop("did not exit the airship after choosing the business menu");
+    case 1:
+        if (game_events::UiBlocking() || game_events::PlayerFrozen()) {
+            nextAction = GetTickCount() + 500;
+            return;
+        }
+        if (SF && SF->getGame()) {
+            SF->getGame()->emulateGTAKey(15, 255);
+        }
+        exitPhase = 2;
+        nextAction = GetTickCount() + 100;
+        if (SF) {
+            SF->Log("NexaOilBot SF: exit: press enter/exit key (pad 15)");
+        }
+        return;
+    case 2:
+        if (SF && SF->getGame()) {
+            SF->getGame()->emulateGTAKey(15, 0);
+        }
+        exitPhase = 3;
+        nextAction = GetTickCount() + 1000;
+        return;
+    default:
+        exitPhase = 1;
+        nextAction = GetTickCount() + 200;
+        return;
     }
 }
 }
@@ -1077,7 +1097,7 @@ void cycle::OnDialog(int dialogId, const std::string& title, const std::string& 
         state = state == State::WaitPierMenu ? State::ExitPier : State::ExitRig;
         stateStarted = GetTickCount();
         nextAction = GetTickCount() + 350;
-        exitStopDone = false;
+        exitPhase = 0;
         return;
     }
     if (state == State::WaitRigSellMenu && businessMenu) {

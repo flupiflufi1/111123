@@ -14,7 +14,7 @@ set "OUT=%ROOT%build_gcc\NexaOilBot.sf"
 if not exist "%OBJ%" mkdir "%OBJ%"
 
 rem  -DSAMPFUNCS_API= : SF API без dllimport — вызовы идут на шимы из src\sf_shim.cpp
-set "FLAGS=-m32 -std=c++17 -O1 -DNEXAOILBOT_VERSION=\"1.5\" -DSAMPFUNCS_SAMPVER_037R3_1 -DSAMPFUNCS_API= -I%ROOT%third_party\imgui -I%ROOT%third_party\imgui\backends -w"
+set "FLAGS=-m32 -std=c++17 -O1 -DNEXAOILBOT_VERSION=\"1.6\" -DSAMPFUNCS_SAMPVER_037R3_1 -DSAMPFUNCS_API= -I%ROOT%third_party\imgui -I%ROOT%third_party\imgui\backends -w"
 
 set "SRCS=src\dllmain.cpp src\plugin.cpp src\sf_shim.cpp src\flight.cpp src\cycle.cpp src\game_events.cpp src\menu.cpp src\menu_pages.cpp src\cursor.cpp src\mouse_input.cpp src\routes.cpp src\route_crypto.cpp third_party\imgui\imgui.cpp third_party\imgui\imgui_draw.cpp third_party\imgui\imgui_tables.cpp third_party\imgui\imgui_widgets.cpp third_party\imgui\backends\imgui_impl_dx9.cpp third_party\imgui\backends\imgui_impl_win32.cpp"
 
