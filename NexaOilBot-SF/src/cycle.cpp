@@ -82,6 +82,7 @@ bool menuKeyDown = false;
 // Фаза выхода из ТС ровно как в lua AP_ExitCar: 0 — гасим скорость,
 // 1 — жмём pad 15 (enter/exit), 2 — отпускаем, 3 — ждём и повторяем.
 int exitPhase = 0;
+int exitPresses = 0;
 // Дубли одного и того же диалога не отвечаем повторно — иначе сервер
 // переоткрывает меню по кругу.
 int lastRespondDialog = -1;
@@ -200,6 +201,7 @@ void stop(const char* reason) {
     slotDialogResponded = false;
     cycleAction = 0;
     exitPhase = 0;
+    exitPresses = 0;
     lastRespondDialog = -1;
     if (reason) {
         log(reason);
@@ -788,7 +790,7 @@ void requestExit(State exitState) {
     // Точно как lua AP_ExitCar: setCarForwardSpeed 0 -> wait(400) ->
     // pressEnterExit (pad 15 на 50-100 мс) -> ждём высадки, повторяем.
     // sendExitVehicle RPC не используется — он и давал краш.
-    if (static_cast<DWORD>(GetTickCount() - stateStarted) > 7000) {
+    if (static_cast<DWORD>(GetTickCount() - stateStarted) > 10000) {
         stop("did not exit the airship after choosing the business menu");
         return;
     }
@@ -809,13 +811,21 @@ void requestExit(State exitState) {
             nextAction = GetTickCount() + 500;
             return;
         }
+        if (exitPresses >= 2) {
+            // Больше не жмём: клавиша 15 — переключатель «выйти/зайти»,
+            // повторные нажатия возвращают персонажа обратно в ТС (lua жмёт 1 раз).
+            exitPhase = 3;
+            nextAction = GetTickCount() + 1000;
+            return;
+        }
         if (SF && SF->getGame()) {
             SF->getGame()->emulateGTAKey(15, 255);
         }
+        ++exitPresses;
         exitPhase = 2;
         nextAction = GetTickCount() + 100;
         if (SF) {
-            SF->Log("NexaOilBot SF: exit: press enter/exit key (pad 15)");
+            SF->Log("NexaOilBot SF: exit: press enter/exit key (pad 15), press %d", exitPresses);
         }
         return;
     case 2:
@@ -823,11 +833,18 @@ void requestExit(State exitState) {
             SF->getGame()->emulateGTAKey(15, 0);
         }
         exitPhase = 3;
-        nextAction = GetTickCount() + 1000;
+        // Длинная пауза: даём высадке завершиться и сработать детект через
+        // CurrentVehicle() в начале requestExit, иначе повторный press
+        // перезайдет персонажа обратно.
+        nextAction = GetTickCount() + 4000;
         return;
     default:
-        exitPhase = 1;
-        nextAction = GetTickCount() + 200;
+        if (exitPresses < 2) {
+            exitPhase = 1;
+            nextAction = GetTickCount() + 200;
+        } else {
+            nextAction = GetTickCount() + 1000;
+        }
         return;
     }
 }
@@ -1098,6 +1115,7 @@ void cycle::OnDialog(int dialogId, const std::string& title, const std::string& 
         stateStarted = GetTickCount();
         nextAction = GetTickCount() + 350;
         exitPhase = 0;
+        exitPresses = 0;
         return;
     }
     if (state == State::WaitRigSellMenu && businessMenu) {
