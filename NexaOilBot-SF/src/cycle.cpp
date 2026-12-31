@@ -79,6 +79,8 @@ DWORD sessionStartedAt = 0;
 DWORD nextAction = 0;
 DWORD keyReleaseAt = 0;
 bool menuKeyDown = false;
+// Перед высадкой сначала гасим остаточную физику транспорта (lua hardStopVehicle).
+bool exitStopDone = false;
 bool altKeyDown = false;
 int menuRetries = 0;
 int currentRig = 0;
@@ -161,6 +163,7 @@ void releaseKeys() {
         SF->getGame()->emulateGTAKey(1, 0);
         SF->getGame()->emulateGTAKey(16, 0);
         SF->getGame()->emulateGTAKey(21, 0);
+        SF->getGame()->emulateGTAKey(14, 0);
     }
     releaseMenuKey();
     if (altKeyDown) {
@@ -190,6 +193,7 @@ void stop(const char* reason) {
     pickupRecoveries = 0;
     slotDialogResponded = false;
     cycleAction = 0;
+    exitStopDone = false;
     if (reason) {
         log(reason);
     }
@@ -767,6 +771,21 @@ void requestExit(State exitState) {
     if (static_cast<LONG>(GetTickCount() - nextAction) < 0) {
         return;
     }
+    if (!exitStopDone) {
+        // Lua: hardStopVehicle + waitFullStop перед AP_ExitCar. Иначе остаточная
+        // физика дёргает лодку в момент открытия меню/высадки, и античит кикает.
+        exitStopDone = true;
+        flight::ZeroMotion(ownVehicle);
+        if (SF && SF->getGame()) {
+            SF->getGame()->emulateGTAKey(14, 255);
+            SF->getGame()->emulateGTAKey(16, 0);
+        }
+        nextAction = GetTickCount() + 500;
+        return;
+    }
+    if (SF && SF->getGame()) {
+        SF->getGame()->emulateGTAKey(14, 0);
+    }
     SF->getSAMP()->sendExitVehicle(static_cast<std::uint16_t>(id));
     nextAction = GetTickCount() + 1200;
     if (static_cast<DWORD>(GetTickCount() - stateStarted) > 7000) {
@@ -979,6 +998,10 @@ void cycle::Tick() {
 
 void cycle::OnDialog(int dialogId, const std::string& title, const std::string& text) {
     if (dialogId == 19999 && contains(text, "Вы были кикнуты")) {
+        // Печатаем текст кика — по нему видна причина (античит/телепорт/скорость).
+        if (SF) {
+            SF->Log("NexaOilBot SF: kick dialog text: %s", text.c_str());
+        }
         if (activeFlag.load()) {
             stop("server ended the session");
         } else if (flight::IsActive()) {
@@ -1029,6 +1052,7 @@ void cycle::OnDialog(int dialogId, const std::string& title, const std::string& 
         state = state == State::WaitPierMenu ? State::ExitPier : State::ExitRig;
         stateStarted = GetTickCount();
         nextAction = GetTickCount() + 350;
+        exitStopDone = false;
         return;
     }
     if (state == State::WaitRigSellMenu && businessMenu) {
@@ -1096,6 +1120,14 @@ void cycle::OnDialog(int dialogId, const std::string& title, const std::string& 
 void cycle::OnServerMessage(const std::string& message) {
     if (!activeFlag.load()) {
         return;
+    }
+    if (state == State::WaitRigMenu || state == State::WaitPierMenu
+        || state == State::WaitRigSellMenu || state == State::ExitRig
+        || state == State::ExitPier) {
+        // Видны предупреждения сервера во время швартовки/высадки.
+        if (SF) {
+            SF->Log("NexaOilBot SF: server message while docking: %s", message.c_str());
+        }
     }
     // Сервер требует полной остановки перед открытием меню — жмём «2» повторно.
     if (contains(message, "Требуется полная остановка")

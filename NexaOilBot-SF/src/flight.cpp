@@ -90,6 +90,24 @@ int flyAxis(int value) {
     return n;
 }
 
+// Полная остановка физики GTA: линейная скорость + угловая + остатки
+// столкновений. Без spin/rammed лодку дёргает, когда playback перестаёт
+// перезаписывать матрицу (lua hardStopVehicle делает setCarForwardSpeed 0).
+void zeroVehicleMotion(vehicle_info* vehicle) {
+    vehicle->speed[0] = 0.0f;
+    vehicle->speed[1] = 0.0f;
+    vehicle->speed[2] = 0.0f;
+    vehicle->spin[0] = 0.0f;
+    vehicle->spin[1] = 0.0f;
+    vehicle->spin[2] = 0.0f;
+    vehicle->speed_rammed[0] = 0.0f;
+    vehicle->speed_rammed[1] = 0.0f;
+    vehicle->speed_rammed[2] = 0.0f;
+    vehicle->spin_rammed[0] = 0.0f;
+    vehicle->spin_rammed[1] = 0.0f;
+    vehicle->spin_rammed[2] = 0.0f;
+}
+
 void releasePads() {
     if (!SF || !SF->getGame()) {
         return;
@@ -218,9 +236,7 @@ void applyFrame(vehicle_info* vehicle, const routes::Frame& a,
     vehicle->base.coords[2] = z;
 
     if (stop) {
-        vehicle->speed[0] = 0.0f;
-        vehicle->speed[1] = 0.0f;
-        vehicle->speed[2] = 0.0f;
+        zeroVehicleMotion(vehicle);
         playback.smoothSpeed[0] = 0.0f;
         playback.smoothSpeed[1] = 0.0f;
         playback.smoothSpeed[2] = 0.0f;
@@ -318,9 +334,7 @@ bool flight::Start(const std::vector<routes::Frame>& frames, bool reverse,
 
     // Start at first frame with zero velocity (avoid takeoff speedhack).
     applyFrame(vehicle, playback.frames.front(), playback.frames.front(), 0.0f, 20, false);
-    vehicle->speed[0] = 0.0f;
-    vehicle->speed[1] = 0.0f;
-    vehicle->speed[2] = 0.0f;
+    zeroVehicleMotion(vehicle);
     playback.smoothSpeed[0] = 0.0f;
     playback.smoothSpeed[1] = 0.0f;
     playback.smoothSpeed[2] = 0.0f;
@@ -403,9 +417,7 @@ void flight::Stop(const char* reason) {
     }
     vehicle_info* vehicle = currentVehicle();
     if (vehicle && vehicle == playback.vehicle) {
-        vehicle->speed[0] = 0.0f;
-        vehicle->speed[1] = 0.0f;
-        vehicle->speed[2] = 0.0f;
+        zeroVehicleMotion(vehicle);
     }
     releasePads();
     playback.active = false;
@@ -429,6 +441,12 @@ bool flight::TakeCompleted() {
 
 DWORD flight::ServerOverrideGraceUntil() {
     return overrideGraceUntil;
+}
+
+void flight::ZeroMotion(vehicle_info* vehicle) {
+    if (vehicle) {
+        zeroVehicleMotion(vehicle);
+    }
 }
 
 vehicle_info* flight::CurrentVehicle() {

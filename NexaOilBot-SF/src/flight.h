@@ -17,4 +17,6 @@ actor_info* CurrentActor();
 // До этого момента (GetTickCount) серверные SetPlayerPos/SetVehiclePos
 // игнорируются: мы сами переставляли транспорт в начало маршрута.
 DWORD ServerOverrideGraceUntil();
+// Обнулить линейную/угловую скорость и остатки столкновений физики GTA.
+void ZeroMotion(vehicle_info* vehicle);
 }
