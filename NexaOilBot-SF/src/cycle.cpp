@@ -681,6 +681,12 @@ void beginCycle() {
     }
 
     activeFlag.store(true);
+    if (SF && SF->getSAMP()) {
+        // Диагностика: пулы через шим getInfo() никогда не использовались,
+        // а без них не работают идентификация транспорта и поиск пикапов.
+        stSAMP* info = SF->getSAMP()->getInfo();
+        SF->Log("NexaOilBot SF: diag pools=%p", info ? info->pools : nullptr);
+    }
     std::string error;
     const int barrels = menu_pages::BarrelCount();
     if (barrels >= 23) {
@@ -763,6 +769,9 @@ void tryEnterVehicle(State enterState) {
 
 void requestExit(State exitState) {
     if (flight::CurrentVehicle() != ownVehicle) {
+        if (SF) {
+            SF->Log("NexaOilBot SF: exit: player is out of the vehicle");
+        }
         if (exitState == State::ExitRig) {
             // Lua CYCLE_AfterMenuRig: если бочка уже в руках — сразу к погрузке.
             if (carrying) {
@@ -784,19 +793,17 @@ void requestExit(State exitState) {
         return;
     }
     if (!exitStopDone) {
-        // Lua: hardStopVehicle + waitFullStop перед AP_ExitCar. Иначе остаточная
-        // физика дёргает лодку в момент открытия меню/высадки, и античит кикает.
+        // Lua: hardStopVehicle перед AP_ExitCar — гасим скорость транспорта.
         exitStopDone = true;
         flight::ZeroMotion(ownVehicle);
-        if (SF && SF->getGame()) {
-            SF->getGame()->emulateGTAKey(14, 255);
-            SF->getGame()->emulateGTAKey(16, 0);
+        nextAction = GetTickCount() + 300;
+        if (SF) {
+            SF->Log("NexaOilBot SF: exit: vehicle stopped, id=%d", id);
         }
-        nextAction = GetTickCount() + 500;
         return;
     }
-    if (SF && SF->getGame()) {
-        SF->getGame()->emulateGTAKey(14, 0);
+    if (SF) {
+        SF->Log("NexaOilBot SF: exit: sendExitVehicle id=%d", id);
     }
     SF->getSAMP()->sendExitVehicle(static_cast<std::uint16_t>(id));
     nextAction = GetTickCount() + 1200;
