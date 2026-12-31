@@ -90,22 +90,15 @@ int flyAxis(int value) {
     return n;
 }
 
-// Полная остановка физики GTA: линейная скорость + угловая + остатки
-// столкновений. Без spin/rammed лодку дёргает, когда playback перестаёт
-// перезаписывать матрицу (lua hardStopVehicle делает setCarForwardSpeed 0).
+// Остановка движения транспорта (lua hardStopVehicle делает
+// setCarForwardSpeed 0) — обнуляем линейную скорость физики GTA.
+// Только speed: смещения spin/rammed в vehicle_info для этой версии GTA
+// не подтверждены — запись туда портила память транспорта и давала
+// молчаливый краш при выходе из него (v1.2/v1.3).
 void zeroVehicleMotion(vehicle_info* vehicle) {
     vehicle->speed[0] = 0.0f;
     vehicle->speed[1] = 0.0f;
     vehicle->speed[2] = 0.0f;
-    vehicle->spin[0] = 0.0f;
-    vehicle->spin[1] = 0.0f;
-    vehicle->spin[2] = 0.0f;
-    vehicle->speed_rammed[0] = 0.0f;
-    vehicle->speed_rammed[1] = 0.0f;
-    vehicle->speed_rammed[2] = 0.0f;
-    vehicle->spin_rammed[0] = 0.0f;
-    vehicle->spin_rammed[1] = 0.0f;
-    vehicle->spin_rammed[2] = 0.0f;
 }
 
 void releasePads() {

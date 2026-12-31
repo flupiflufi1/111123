@@ -214,7 +214,7 @@ bool readDialog(BitStream& stream, bool& suppress) {
     return true;
 }
 
-bool __stdcall incomingRpcCallback(stRakNetHookParams* params) {
+bool __stdcall incomingRpcCallbackImpl(stRakNetHookParams* params) {
     if (!params || !params->bitStream) {
         return true;
     }
@@ -248,7 +248,7 @@ bool __stdcall incomingRpcCallback(stRakNetHookParams* params) {
     return true;
 }
 
-bool __stdcall incomingPacketCallback(stRakNetHookParams* params) {
+bool __stdcall incomingPacketCallbackImpl(stRakNetHookParams* params) {
     constexpr int packetIdCef = 220;
     if (!params || !params->bitStream || params->packetId != packetIdCef) {
         return true;
@@ -300,6 +300,38 @@ bool __stdcall incomingPacketCallback(stRakNetHookParams* params) {
 
     if (parsed && !payload.empty()) {
         menu_pages::HandleCefEvent(payload);
+    }
+    return true;
+}
+
+// Обёртки колбэков: исключение не должно пересечь границу MSVC-кода SA-MP —
+// иначе std::terminate и молчаливый краш игры без всякого лога.
+bool __stdcall incomingRpcCallback(stRakNetHookParams* params) {
+    try {
+        return incomingRpcCallbackImpl(params);
+    } catch (const std::exception& e) {
+        if (SF) {
+            SF->Log("NexaOilBot SF: RPC callback exception: %s", e.what());
+        }
+    } catch (...) {
+        if (SF) {
+            SF->Log("NexaOilBot SF: RPC callback unknown exception");
+        }
+    }
+    return true;
+}
+
+bool __stdcall incomingPacketCallback(stRakNetHookParams* params) {
+    try {
+        return incomingPacketCallbackImpl(params);
+    } catch (const std::exception& e) {
+        if (SF) {
+            SF->Log("NexaOilBot SF: packet callback exception: %s", e.what());
+        }
+    } catch (...) {
+        if (SF) {
+            SF->Log("NexaOilBot SF: packet callback unknown exception");
+        }
     }
     return true;
 }

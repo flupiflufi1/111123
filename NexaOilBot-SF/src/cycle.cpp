@@ -85,6 +85,7 @@ bool exitStopDone = false;
 // переоткрывает меню по кругу.
 int lastRespondDialog = -1;
 DWORD lastRespondAt = 0;
+DWORD lastHeartbeat = 0;
 bool altKeyDown = false;
 int menuRetries = 0;
 int currentRig = 0;
@@ -864,6 +865,12 @@ void cycle::Tick() {
     }
 
     const DWORD now = GetTickCount();
+    if (now - lastHeartbeat > 5000) {
+        lastHeartbeat = now;
+        if (SF) {
+            SF->Log("NexaOilBot SF: heartbeat, state=%s", StageName());
+        }
+    }
     if (keyReleaseAt != 0 && static_cast<LONG>(now - keyReleaseAt) >= 0) {
         releaseMenuKey();
         if (altKeyDown) {
