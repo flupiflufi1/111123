@@ -36,9 +36,18 @@
 
 ## Как обновить
 
-1. Скачать обновлённый `NexaOilBot-SF.zip`, распаковать.
-2. Запустить `build_gcc.bat` (TDM-GCC) → `build_gcc\NexaOilBot.sf`.
-3. Заменить `NexaOilBot.sf` в папке игры и в папке SAMPFUNCS, перезайти в игру.
+Архив скачивать **не обязательно** — все изменённые файлы лежат по отдельности
+в репозитории в папке `NexaOilBot-SF/` (общий вес ~120 КБ):
+
+- `NexaOilBot-SF/src/cycle.cpp`, `flight.cpp`, `flight.h`,
+  `game_events.cpp`, `game_events.h`, `plugin.cpp`
+- `NexaOilBot-SF/build_gcc.bat`, `CMakeLists.txt`, `PROGRESS.md`
+
+Скачай их и замени в своей уже распакованной папке `NexaOilBot-SF/`
+(пути внутри совпадают с архивом). Дальше:
+
+1. Запустить `build_gcc.bat` (TDM-GCC) → `build_gcc\NexaOilBot.sf`.
+2. Заменить `NexaOilBot.sf` в папке игры и в папке SAMPFUNCS, перезайти в игру.
 
 ## Что посмотреть после запуска
 
