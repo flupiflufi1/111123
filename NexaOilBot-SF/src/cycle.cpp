@@ -81,6 +81,10 @@ DWORD keyReleaseAt = 0;
 bool menuKeyDown = false;
 // Перед высадкой сначала гасим остаточную физику транспорта (lua hardStopVehicle).
 bool exitStopDone = false;
+// Дубли одного и того же диалога не отвечаем повторно — иначе сервер
+// переоткрывает меню по кругу.
+int lastRespondDialog = -1;
+DWORD lastRespondAt = 0;
 bool altKeyDown = false;
 int menuRetries = 0;
 int currentRig = 0;
@@ -194,6 +198,7 @@ void stop(const char* reason) {
     slotDialogResponded = false;
     cycleAction = 0;
     exitStopDone = false;
+    lastRespondDialog = -1;
     if (reason) {
         log(reason);
     }
@@ -644,6 +649,12 @@ bool lineAt(const std::string& text, int index, std::string& out) {
 }
 
 void respond(int dialogId, int button, int line) {
+    const DWORD now = GetTickCount();
+    if (dialogId == lastRespondDialog && static_cast<DWORD>(now - lastRespondAt) < 1500) {
+        return;
+    }
+    lastRespondDialog = dialogId;
+    lastRespondAt = now;
     char emptyInput[] = "";
     if (SF && SF->getSAMP()) {
         SF->getSAMP()->sendDialogResponse(static_cast<std::uint16_t>(dialogId),
@@ -1070,6 +1081,11 @@ void cycle::OnDialog(int dialogId, const std::string& title, const std::string& 
         startFlight(true);
         return;
     }
+    if (businessMenu && (state == State::ExitRig || state == State::ExitPier)) {
+        // Дубль бизнес-меню после выбора пункта: не отвечаем, просто игнорируем.
+        log("duplicate business dialog ignored");
+        return;
+    }
     if ((state == State::WaitBuy || state == State::WalkBuy)
         && (dialogId == 978
             || contains(title, "Покупка бочки")
@@ -1111,7 +1127,8 @@ void cycle::OnDialog(int dialogId, const std::string& title, const std::string& 
         return;
     }
     // Lua: неожиданные диалоги бизнеса закрываются, чтобы не блокировать цикл.
-    if (dialogId == 27051 || dialogId == 25380 || dialogId == 978 || dialogId == 27282) {
+    // 27051 здесь не закрываем: он обработан выше (выбор или игнор дубля).
+    if (dialogId == 25380 || dialogId == 978 || dialogId == 27282) {
         respond(dialogId, 0, 0);
         log("closed an unexpected business dialog");
     }

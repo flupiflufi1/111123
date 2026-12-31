@@ -193,6 +193,23 @@ bool readDialog(BitStream& stream, bool& suppress) {
         || (stage == GpsStage::WaitingForRigs && dialogId == 1727)
         || (closeUntil != 0 && static_cast<LONG>(GetTickCount() - closeUntil) < 0
             && dialogId == 25309);
+    // Как в Lua sampev.onShowDialog -> return false: диалоги цикла игрок не
+    // видит, бот обрабатывает и отвечает на них программно. Событие всё равно
+    // попадает в очередь (enqueue ниже), просто RPC не доходит до SA-MP.
+    if (cycle::IsActive()) {
+        const bool businessDialog = dialogId == 27051
+            || event.text.find(u8"нефтебочек") != std::string::npos
+            || event.text.find(u8"погрузку/разгрузку") != std::string::npos;
+        const bool buyDialog = dialogId == 978
+            || event.title.find(u8"Покупка бочки") != std::string::npos
+            || event.text.find(u8"купить бочку") != std::string::npos
+            || event.text.find(u8"Купить бочку") != std::string::npos;
+        const bool slotDialog = dialogId == 27282
+            || event.title.find(u8"Бочки в транспорте") != std::string::npos;
+        if (businessDialog || buyDialog || slotDialog) {
+            suppress = true;
+        }
+    }
     enqueue(std::move(event));
     return true;
 }
